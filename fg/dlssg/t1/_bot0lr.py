@@ -77,7 +77,7 @@ void main() {
     uint w = gl_SubgroupID, inv = gl_SubgroupInvocationID, lid = w * 32u + inv;
     uint T = (gl_WorkGroupID.x %% %(NGRP)du) * %(NTW)du + (w >> 2), ay = (w >> 1) & 1u, ax = w & 1u;
     uint j = T / %(NTT)du;
-    op = nvx_p64(56u + 8u * j);
+    op = nvx_p64(56u + 8u * j);     // pointer parameters: 0 8 32 56 64 72
     tt16 = (T %% %(NTT)du) * 16u;
     doclamp = j >= %(CLAMPJ)du;
     stg = %(STG)du + w * 256u;

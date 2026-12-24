@@ -592,7 +592,7 @@ void main() {
     barrier();
 %(MMA)s
     uint T = zt + nt, j = T / %(NTT)du, tt = T %% %(NTT)du;
-    uint64_t op = nvx_p64(56u + 8u * j);
+    uint64_t op = nvx_p64(56u + 8u * j);     // pointer parameters: 0 8 32 56 64 72
     bool doclamp = j >= %(CLAMPJ)du;
     uint16_t h001 = nvx_f2h(uintBitsToFloat(0x3C23D70AU)), h6 = nvx_f2h(uintBitsToFloat(0x40C00000U));
     uint k001 = uint(h001) | (uint(h001) << 16), k6 = uint(h6) | (uint(h6) << 16);
