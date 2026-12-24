@@ -2786,7 +2786,8 @@ bool dxInit()
 ID3D12PipelineState* dxPso(CuFunction& fn, const uint32_t block[3])
 {
     char key[64];
-    snprintf(key, sizeof key, ".%ux%ux%u", block[0], block[1], block[2]);
+    const uint32_t wave = fn.meta.t1_wave64 ? 64 : 32;
+    snprintf(key, sizeof key, ".%ux%ux%u%s", block[0], block[1], block[2], wave == 64 ? ".w64" : "");
     std::string k = fn.module->hash + fn.name + key;
     DxPso& e = g_dxPsos[k];
     if (e.tried) return e.pso;
@@ -2825,7 +2826,7 @@ ID3D12PipelineState* dxPso(CuFunction& fn, const uint32_t block[3])
             while (!flags.empty() && (flags.back() == '\r' || flags.back() == ' ')) flags.pop_back();
             path = base + v + key + ".dxil";
             char defs[128];
-            snprintf(defs, sizeof defs, " -DNVX_BX=%u -DNVX_BY=%u -DNVX_BZ=%u", block[0], block[1], block[2]);
+            snprintf(defs, sizeof defs, " -DNVX_BX=%u -DNVX_BY=%u -DNVX_BZ=%u -DNVX_WAVE=%u", block[0], block[1], block[2], wave);
             std::string cmd = "\"" + g_dxc + "\" -nologo " + flags + defs + " -I \"" + g_hlslDir + "\" -Fo \"" + path + "\" \"" + src + "\"";
             std::wstring wcmd = wide(cmd);
             STARTUPINFOW si{sizeof si};
