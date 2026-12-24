@@ -360,14 +360,17 @@ d4r::dx::MModel* native_engine_m(bool ldr, bool presetL)
         {
             try
             {
-                auto model = std::make_unique<d4r::dx::MModel>(g.device, directory);
+                // [DLSS] Speed = fast has no stages for the HIP network (hipnet.bin), which is as fast
+                const bool hip = GetFileAttributesA((directory + "/hipnet.bin").c_str()) != INVALID_FILE_ATTRIBUTES;
+                auto model = std::make_unique<d4r::dx::MModel>(g.device, directory, !hip);
                 if (model->isPresetL() != presetL)
                 {
                     logf("engine backend (D3D12): %s holds a preset %s package, not %s", directory.c_str(), presetL ? "M" : "L", name);
                     return;
                 }
                 g_engineDx.modelM[presetL][ldr] = std::move(model);
-                logf("engine backend (D3D12): preset %s model %s loaded", name, directory.c_str());
+                logf("engine backend (D3D12): preset %s model %s loaded%s", name, directory.c_str(),
+                     g_engineDx.modelM[presetL][ldr]->isFast() ? " (Speed = fast)" : "");
                 return;
             }
             catch (const std::exception& error)
