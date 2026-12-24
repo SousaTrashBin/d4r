@@ -19,7 +19,7 @@ The weights are values read from NVIDIA's DLSS and are not redistributable with 
 # D4RM0004 / D4RL0002 add active-rectangle sampling for dynamic input sizes.
 # D4RM0003 coupled the blocked FP8 operands, RGBA32F half-history backing and 8x64 downsample dispatch;
 # the previous package's shader workgroup dimensions are not interchangeable with this runtime.
-import argparse, glob, hashlib, itertools, json, os, re, shutil, struct, subprocess, sys, tempfile
+import argparse, concurrent.futures, glob, hashlib, itertools, json, os, re, shutil, struct, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
 HERE = Path(__file__).resolve().parent
@@ -212,6 +212,37 @@ def compile_fast_wave64(output, preset_l, ldr):
                         '-o', str(output / (stem + '_w64f.spv'))], check=True, stdout=subprocess.DEVNULL)
 
 
+def fast_dxil_stages(ldr):
+    """preset M's fast set for AMD's D3D12 driver (d3d12/*_m64.hlsl): (stem, source, defines) of each <stem>_w64.dxil"""
+    stages = []
+    for name, stem in SHADERS.items():
+        C, heads, npm, cin = mm.LAYERS[name]
+        flags = [f'-DC={C}', f'-DNH={heads}', f'-DKIND={1 if npm else 2 if cin else 0}', f'-DXC={npm or cin or 16}']
+        stages += [(stem, 'layer_m64.hlsl', flags), (stem + '_w64_chain', 'layer_m64.hlsl', flags + ['-DM_CHAIN=1'])]
+    stages += [('enc0_m', 'front_m64.hlsl', ['-DSTAGE=0'] + ldr), ('dec0_m', 'front_m64.hlsl', ['-DSTAGE=1'])]
+    for tier, tile in (('', 10), ('_q', 15), ('_c', 11)):
+        stages.append(('post_m' + tier, 'post_m64.hlsl', [f'-DTILE_W={tile}', f'-DTILE_H={tile}'] + ldr))
+    for store, flags in (('', []), ('_rgb10', ['-DOUTPUT_RGB10=1']), ('_e5', ['-DOUTPUT_E5B9G9R9=1'])):
+        stages.append(('down_m' + store, 'down_m64.hlsl', flags + ldr))
+    return stages
+
+
+def compile_fast_dxil(output, ldr, dxc):
+    """RDNA4 on AMD's D3D12 driver: preset M's whole evaluation for a 64-lane wave in f32, without NVIDIA's binary16
+    roundings between the products, as compile_fast_wave64 on Linux. It reads the other set's weights and stays beside it:
+    runtime_m_d3d12.cpp takes it for [DLSS] Speed = fast unless [Kernels] PreferAccuracy is on. M_FAST_SET=0 leaves it out.
+    RX 9070 XT, the exact set and this one: 1061 -> 675 us (960x540 -> 1920x1080), 1781 -> 1044 (1280x720 -> 2560x1440),
+    3981 -> 2303 (1920x1080 -> 3840x2160); 48 dB from the exact set over 100 frames."""
+    for old in output.glob('*_w64*.dxil'): old.unlink()     # (an earlier build's in the same folder: the runtime would take them)
+    if os.environ.get('M_FAST_SET') == '0': return
+    def one(stage):
+        stem, source, flags = stage
+        subprocess.run([dxc, '-nologo', '-T', 'cs_6_6', '-E', 'main', '-HV', '2021', '-enable-16bit-types', '-O2',
+                        '-I', str(HERE / 'd3d12'), *flags, str(HERE / 'd3d12' / source),
+                        '-Fo', str(output / (stem + ('' if '_w64' in stem else '_w64') + '.dxil'))], check=True)
+    with concurrent.futures.ThreadPoolExecutor(8) as pool: list(pool.map(one, fast_dxil_stages(ldr)))
+
+
 def build_dxil(output, ldr, preset_l=False, target='windows'):
     """the D3D12 backend's shaders (d3d12/, AMD's driver): the network layers from d3d12/layer_m.hlsl (AGS WMMA, the
     relaxed arithmetic; M_EXACT=1 selects NVIDIA's roundings), the other stages from their GLSL
@@ -348,6 +379,7 @@ def build_dxil(output, ldr, preset_l=False, target='windows'):
         subprocess.run([dxc, '-nologo', '-T', 'cs_6_6', '-E', 'd4r_entry', '-HV', '2021', '-enable-16bit-types',
                         '-I', str(HERE), '-I', str(HERE / 'd3d12'), str(HERE / 'd3d12' / 'exposure_m2.hlsl'),
                         '-Fo', str(output / 'exposure_m2.dxil')], check=True)
+        if not preset_l: compile_fast_dxil(output, ldr_define, dxc)
 
 
 def blob_of(directory, ptr_offset=0):
