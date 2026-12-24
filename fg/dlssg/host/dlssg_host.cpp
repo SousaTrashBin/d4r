@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "cubin_d3d12.h"
+#include "../../../tools/windows/driver_profile.h"
 
 using NgxResult = unsigned int;
 struct NgxHandle { unsigned int Id; };
@@ -650,6 +651,7 @@ EXPORT NgxResult NVSDK_NGX_D3D12_Init(unsigned long long appId, const wchar_t* d
 {
     using T = NgxResult (*)(unsigned long long, const wchar_t*, void*, const void*, unsigned int);
     load();
+    d4r_driver_profile::device_ready(device, logf);
     auto f = fn<T>(g_next, "NVSDK_NGX_D3D12_Init");
     NgxResult r = f ? f(appId, dataPath, device, featureInfo, sdkVersion) : g_standalone ? kOk : kFail;
     logf("D3D12_Init -> next 0x%08X", r);
@@ -662,6 +664,7 @@ EXPORT NgxResult NVSDK_NGX_D3D12_Init_Ext(unsigned long long appId, const wchar_
 {
     using T = NgxResult (*)(unsigned long long, const wchar_t*, void*, unsigned int, const void*);
     load();
+    d4r_driver_profile::device_ready(device, logf);
     auto f = fn<T>(g_next, "NVSDK_NGX_D3D12_Init_Ext");
     NgxResult r = f ? f(appId, dataPath, device, sdkVersion, featureInfo) : g_standalone ? kOk : kFail;
     logf("D3D12_Init_Ext(app %llu) -> next 0x%08X", appId, r);
@@ -675,6 +678,8 @@ EXPORT NgxResult NVSDK_NGX_D3D12_Init_ProjectID(const char* projectId, int engin
 {
     using T = NgxResult (*)(const char*, int, const char*, const wchar_t*, void*, unsigned int, const void*);
     load();
+    d4r_driver_profile::device_ready(device, logf);
+    d4r_driver_profile::learn(engineType, engineVersion);
     auto f = fn<T>(g_next, "NVSDK_NGX_D3D12_Init_ProjectID");
     NgxResult r = f ? f(projectId, engineType, engineVersion, dataPath, device, sdkVersion, featureInfo)
                     : g_standalone ? kOk : kFail;
@@ -1951,4 +1956,9 @@ EXPORT NgxResult NVSDK_NGX_VULKAN_Shutdown1(VkDevice device)
     NEXT(T, "NVSDK_NGX_VULKAN_Shutdown1", device);
 }
 
-BOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { return TRUE; }
+BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID)
+{
+    // the AMD driver's engine profile, before the game creates its device (driver_profile.h)
+    if (reason == DLL_PROCESS_ATTACH) d4r_driver_profile::start(self);
+    return TRUE;
+}
