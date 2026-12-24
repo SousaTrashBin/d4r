@@ -20,6 +20,10 @@ def bot0(CB, CT, NTENS, TH, NTW, groups, clamp_from):
     ETB = TIN                           # its rows for the image's first / last output row [2][ly][18]
     ELR = ETB + 2 * 3 * 18 * CS         # its pixels for the first / last output column [phase][tap][row]
     STG = (max(ELR + (4 * 9 * TH + 16 - TH) * CS, warps * 3 * 256) + 7) // 8 * 8
+    if _conv.SMALL_LDS:
+        # a WMMA on an edge column reads 16 rows, of which TH exist: let the rest of the last one be results of other warps
+        # (those rows of its product are never stored)
+        STG = (max(ELR + 4 * 9 * TH * CS, warps * 3 * 256) + 7) // 8 * 8
     TOT = STG + warps * 256
     N = warps * 32
     NIN = 18 * (TH + 2) * (CIN // 8)
