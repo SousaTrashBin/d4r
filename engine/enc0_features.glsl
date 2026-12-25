@@ -82,6 +82,13 @@ uint ditherPair(vec2 v, uint n)
 #else
 #define ENC0_OUT F8T fe[32]
 #endif
+// NVIDIA rounds the motion candidates to binary16 (cvt.rn, then a raw store). A typed store cuts the rest off: the
+// next frame's motion change and the reconstruction's history positions would all lie short of the real motion.
+float mv16(float v)
+{
+    const uint b = floatBitsToUint(v);
+    return (b & 0x7fffffffu) < 0x38800000u ? roundEven(v * 16777216.0) * (1.0 / 16777216.0) : uintBitsToFloat((b + 4095u + ((b >> 13) & 1u)) & 0xffffe000u);
+}
 // The 32 dithered FP8 feature slots of block pixel pi (16 per plane) and the motion candidates of the pixel.
 void gatherFeatures(uint pi, ivec2 block, float e1, float e2, bool fusedFourth, out ENC0_OUT)
 {
@@ -125,7 +132,9 @@ void gatherFeatures(uint pi, ivec2 block, float e1, float e2, bool fusedFourth, 
     }
     if (!outside)
     {
-        imageStore(mvAOut, m, vec4(mvA, 0.0, 0.0)); imageStore(mvBOut, m, vec4(mvB, 0.0, 0.0)); imageStore(mvCOut, m, vec4(mvC, 0.0, 0.0));
+        imageStore(mvAOut, m, vec4(mv16(mvA.x), mv16(mvA.y), 0.0, 0.0));
+        imageStore(mvBOut, m, vec4(mv16(mvB.x), mv16(mvB.y), 0.0, 0.0));
+        imageStore(mvCOut, m, vec4(mv16(mvC.x), mv16(mvC.y), 0.0, 0.0));
     }
     const vec3 own = texelFetch(colorTex, texel(m), 0).rgb;
     // how much the motion changed since the previous frame

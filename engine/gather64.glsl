@@ -28,6 +28,14 @@ vec3 g_enc(vec3 c) { return fma(log2(nmaxf(fma(c, vec3(100.0), vec3(1.0)), vec3(
 vec3 g_hist(vec3 s, float r) { return fma(log2(fma(exp2(s * (G_UP * G_TO2)), vec3(r), vec3(1.0 - r))), vec3(G_LOG), vec3(G_TINY)); }
 #endif
 
+// NVIDIA rounds the motion candidates to binary16 (cvt.rn, then a raw store). A typed store cuts the rest off: the
+// next frame's motion change and the reconstruction's history positions would all lie short of the real motion.
+float mv16(float v)
+{
+    const uint b = floatBitsToUint(v);
+    return (b & 0x7fffffffu) < 0x38800000u ? roundEven(v * 16777216.0) * (1.0 / 16777216.0) : uintBitsToFloat((b + 4095u + ((b >> 13) & 1u)) & 0xffffe000u);
+}
+
 // the features of the pixel raw (mirrored into the picture), four a word, without the slots that are always zero:
 // slots 0-3, 4-7, 8 9 12 13, 16 17 20 21, 24 25 28 29. Writes the pixel's three motion candidates as well.
 void gather64(ivec2 raw, out uint o[5])
@@ -54,7 +62,7 @@ void gather64(ivec2 raw, out uint o[5])
         const bool flag = EP.depthFlag != 0u;
         mvA = GMV(flag ? qf : qn); mvB = GMV(flag ? qn : qf); mvC = GMV(m);
     }
-    imageStore(mvAOut, m, vec4(mvA, 0.0, 0.0)); imageStore(mvBOut, m, vec4(mvB, 0.0, 0.0)); imageStore(mvCOut, m, vec4(mvC, 0.0, 0.0));
+    imageStore(mvAOut, m, vec4(mv16(mvA.x), mv16(mvA.y), 0.0, 0.0)); imageStore(mvBOut, m, vec4(mv16(mvB.x), mv16(mvB.y), 0.0, 0.0)); imageStore(mvCOut, m, vec4(mv16(mvC.x), mv16(mvC.y), 0.0, 0.0));
     // how much the motion changed since the previous frame
     const vec2 at = clamp(fma(mvA, EP.hi2rnd, f + EP.prevJitter) * renderInv, 0.5 * renderInv, (size - 0.5) * renderInv);
     const vec2 dm = (mvA - textureLod(prevMvTex, at, 0.0).xy) * (EP.hi2rnd * (EP.changeScale * 540.0 / size.y));
