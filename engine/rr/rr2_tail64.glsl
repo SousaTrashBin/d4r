@@ -26,9 +26,9 @@ void rr2_tail()
     w *= 1.0 / ((w.x + w.y) + (w.z + w.w));
     imageStore(S192, p, w);
     imageStore(S176, p, t_tanh(vec4(c7, c8)));
-    const vec2 ab = TPF(208u) * t_sig(clamp(vec2(c3.y, c4.x), vec2(-20.0), vec2(20.0)));
+    const vec2 axes = TPF(208u) * t_sig(clamp(vec2(c3.y, c4.x), vec2(-20.0), vec2(20.0))), ab = vec2(store16(axes.x), store16(axes.y));
     const float t = 2.0 / (exp2(c4.y * (TPF(212u) * 2.0 * uintBitsToFloat(0xBFB8AA3Bu))) + 1.0) - 1.0;
-    imageStore(S200, p, vec4(ab * ab, t * ab.x * ab.y, 0.0));
+    imageStore(S200, p, store16(ab * ab, vec2(t * (ab.x * ab.y), 0.0)));
 
     // the guide: the pixel's own (encoder 0's), and the half-resolution one sampled bilinearly and tinted
     const vec2 tz = t_sig(vec2(c1));

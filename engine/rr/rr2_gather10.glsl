@@ -120,12 +120,12 @@ void rr2_gather(uvec2 window)
         }
     }
     const ivec2 mp = g_at(200u);
-    imageStore(S368, mp, vec4(mA, mS)); imageStore(S376, mp, vec4(mB, 0, 0)); imageStore(S384, mp, vec4(mC, 0, 0));
+    imageStore(S368, mp, store16(mA, mS)); imageStore(S376, mp, store16(mB, vec2(0.0))); imageStore(S384, mp, store16(mC, vec2(0.0)));
 
     float occ = 0.0;
     [[branch]] if (GP8(571u) != 0u) occ = texelFetch(T336, g_at(344u), 0).x;
     vec2 jp = vec2(GPF(400u), GPF(404u)), jq = vec2(GPF(392u), GPF(396u));
-    [[branch]] if (GP8(1036u) == 0u) { jp = texelFetch(T1040, g_p, 0).xy; jq = texelFetch(T1056, g_p, 0).xy; imageStore(S1064, g_p, vec4(jp, 0, 0)); }
+    [[branch]] if (GP8(1036u) == 0u) { jp = texelFetch(T1040, g_p, 0).xy; jq = texelFetch(T1056, g_p, 0).xy; imageStore(S1064, g_p, store16(jp, vec2(0.0))); }
     // how far this frame's motion is from the previous one's, both hypotheses
     const vec2 dim = vec2(GPF(408u), GPF(412u)), idim = vec2(GPF(424u), GPF(428u)); const float ms = GPF(1072u), md = GPF(572u);
     vec2 o = pc - jp; o = o + jq;

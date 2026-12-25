@@ -32,6 +32,14 @@ float16_t h16(float x) { return float16_t(x); }
 #else
 float16_t h16(float x) { return uint16BitsToFloat16(float16BitsToUint16(float16_t(x)) | RR_ZERO16); }
 #endif
+// x rounded to binary16 for a typed image store, which only cuts the rest of an f32 off. NVIDIA converts some of its images
+// itself (cvt.rn, then a raw store: the motion, S200) and leaves others to the store (S176, S184, S192), which cuts there too.
+float store16(float x)
+{
+    const uint b = floatBitsToUint(x);
+    return (b & 0x7fffffffu) < 0x38800000u ? roundEven(x * 16777216.0) * (1.0 / 16777216.0) : uintBitsToFloat((b + 4095u + ((b >> 13) & 1u)) & 0xffffe000u);
+}
+vec4 store16(vec2 a, vec2 b) { return vec4(store16(a.x), store16(a.y), store16(b.x), store16(b.y)); }
 // NVIDIA's k order within a 32-block: slot j holds natural channel inter(j); uninter is the inverse (and also the
 // arena's channel order: arena slot uninter(k) holds natural channel k)
 uint inter(uint j) { return (j & ~31u) | (((j & 31u) >> 2u) << 1u) | (j & 1u) | (((j >> 1u) & 1u) << 4u); }

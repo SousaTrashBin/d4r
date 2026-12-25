@@ -97,12 +97,12 @@ void rr2_gather(uvec2 window)
             }
         }
     }
-    imageStore(S368, mp, vec4(mA, mS)); imageStore(S376, mp, vec4(mB, 0, 0)); imageStore(S384, mp, vec4(mC, 0, 0));
+    imageStore(S368, mp, store16(mA, mS)); imageStore(S376, mp, store16(mB, vec2(0.0))); imageStore(S384, mp, store16(mC, vec2(0.0)));
 
     float occ = 1.0;
     [[branch]] if (GP8(571u) != 0u) occ += texelFetch(T336, GORG(344u) + pl, 0).x;
     vec2 jp = GP2F(400u), jq = GP2F(392u);
-    [[branch]] if (GP8(1036u) == 0u) { jp = texelFetch(T1040, p, 0).xy; jq = texelFetch(T1056, p, 0).xy; imageStore(S1064, p, vec4(jp, 0, 0)); }
+    [[branch]] if (GP8(1036u) == 0u) { jp = texelFetch(T1040, p, 0).xy; jq = texelFetch(T1056, p, 0).xy; imageStore(S1064, p, store16(jp, vec2(0.0))); }
     // how far this frame's motion is from the previous one's, both hypotheses
     const vec2 dim = GP2F(408u), idim = GP2F(424u), md = dim * (GPF(1072u) * GPF(572u)), at = (pc - jp + jq) * idim, st = dim * idim;
     const vec2 ta = (mA - textureLod(T264, fma(mA, st, at), 0.0).xy) * md, tb = (mS - textureLod(T264, fma(mS, st, at), 0.0).zw) * md;
