@@ -37,7 +37,7 @@ layout(set = 0, binding = 3, std430) readonly buffer Src { uint w[]; } src;
 #endif
 shared float rows[TILE_H * BLOCK_X * 3];
 
-const float W0 = -0.041347627, W1 = 0.087289415, W2 = 0.6202144, W3 = 0.37212864, W4 = -0.038284853;
+const float W0 = -0.041351318359375, W1 = 0.0872802734375, W2 = 0.6201171875, W3 = 0.3720703125, W4 = -0.038299560546875;
 // the five taps of an even output coordinate; an odd one takes them mirrored
 vec3 taps(vec3 a, vec3 b, vec3 c, vec3 d, vec3 e) { return fma(e, vec3(W4), fma(d, vec3(W3), fma(c, vec3(W2), fma(b, vec3(W1), a * W0)))); }
 vec3 unpack(uint w) { return vec3(float(w & 2047u), float((w >> 11) & 2047u), float(w >> 22)); }
